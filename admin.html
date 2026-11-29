@@ -148,6 +148,29 @@ function start() {
   if (!FB) { $('out').innerHTML = '<p class="note">The database has not been set up yet.</p>'; return; }
   firebase.initializeApp(FB);
   const auth = firebase.auth(), db = firebase.firestore();
+  /* For the weekly Home base task: window.UCDAdmin.summary() gives the headline figures as plain data. Changes nothing. */
+  window.UCDAdmin = {
+    ready: () => !!auth.currentUser,
+    summary: async () => {
+      if (!auth.currentUser) throw new Error('Not signed in to the admin page');
+      const snap = await db.collection('players').get(), P = snap.docs.map(d => d.data()), n = P.length;
+      const now = Date.now(), wk = 7 * 864e5, t = iso => { const v = new Date(iso).getTime(); return isNaN(v) ? 0 : v; };
+      const cnt = f => P.filter(f).length, pc = f => n ? Math.round(100 * cnt(f) / n) : null;
+      const runs = P.map(p => p.runs || 0).sort((a, b) => a - b);
+      return {
+        game: "Until Crispin's Day", at: new Date().toISOString(),
+        players_ever: n,
+        new_7d: cnt(p => now - t(p.started) < wk), new_prev_7d: cnt(p => now - t(p.started) >= wk && now - t(p.started) < 2 * wk),
+        active_7d: cnt(p => now - t(p.updated) < wk),
+        finished_first_run_pct: pc(p => (p.runs || 0) >= 1),
+        came_back_pct: pc(p => (p.runs || 0) >= 2),
+        reached_battle_pct: pc(p => (p.far || 0) >= 4),
+        saved_duke: cnt(p => p.wonAt > 0), completed: cnt(p => p.trueAt > 0),
+        runs_total: P.reduce((a, p) => a + (p.runs || 0), 0),
+        median_runs: n ? runs[Math.floor(n / 2)] : null
+      };
+    }
+  };
   auth.onAuthStateChanged(async u => {
     if (!u) { $('auth').innerHTML = '<button id="in">Sign in with Google</button>'; $('out').innerHTML = '<p class="note">Sign in to see the figures.</p>'; $('in').onclick = () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(err => { $('out').innerHTML = '<p class="note">' + esc(err.message) + '</p>'; }); return; }
     $('auth').innerHTML = '<p class="sub">' + esc(u.email || '') + '</p><button class="quiet" id="outb">Sign out</button> <button class="quiet" id="again">Refresh</button>';
