@@ -8,8 +8,9 @@
 <meta property="og:title" content="Until Crispin's Day">
 <meta property="og:description" content="A choice-led story game of the Agincourt campaign. One archer, from Southampton quay to St Crispin's Day.">
 <meta property="og:type" content="website">
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-JF54HQGVLT"></script>
-<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-JF54HQGVLT');</script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.__gaStart=function(){if(window.__gaOn)return;window.__gaOn=1;var t=document.createElement('script');t.async=1;t.src='https://www.googletagmanager.com/gtag/js?id=G-JF54HQGVLT';document.head.appendChild(t);gtag('js',new Date());gtag('config','G-JF54HQGVLT');};try{if(localStorage.getItem('ucd-ga')==='yes')window.__gaStart();}catch(e){}</script>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#181613"><link rel="apple-touch-icon" href="icon-192.png">
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Alegreya+Sans+SC:wght@500;700&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
@@ -3353,6 +3354,12 @@ const WANT_ASK = {
 function track(name, p) { try { if (typeof gtag === 'function') gtag('event', name, Object.assign({ waking: M ? M.runs + (S && S.banked ? 0 : 1) : 0, version: '0.37' }, p || {})); } catch (e) {} }
 /* The author's record of how games go. Only the public release has the settings for it; everywhere else this does nothing. */
 const FB = {"projectId": "until-crispins-day", "apiKey": "AIzaSyC8t1QwGPsrX5cJ6TzwcXrVU6s4rzvFJnU"};
+/* Privacy switches. The author's anonymous record (players/ and the choices tally) is on unless the player turns it off;
+   Google Analytics only loads if the player turns it on (the release head reads ucd-ga). */
+const statsOn = () => { try { return localStorage.getItem('ucd-stats') !== 'no'; } catch (e) { return true; } };
+const gaOn = () => { try { return localStorage.getItem('ucd-ga') === 'yes'; } catch (e) { return false; } };
+/* App-store copies start at ?app=msstore (kept for the session). They have no PayPal link: stores require their own payments. */
+const APP = (() => { try { const q = new URLSearchParams(location.search).get('app'); if (q) sessionStorage.setItem('ucd-app', q); return (q || sessionStorage.getItem('ucd-app') || '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 12); } catch (e) { return ''; } })();
 function fbv(v) {
   if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
   if (typeof v === 'string') return { stringValue: v };
@@ -3360,9 +3367,9 @@ function fbv(v) {
   if (v && typeof v === 'object') { const f = {}; Object.keys(v).forEach(k => { f[k] = fbv(v[k]); }); return { mapValue: { fields: f } }; }
   return { nullValue: null };
 }
-let SRC = 'other'; try { const hn = location.hostname || ''; SRC = /itch/.test(hn) ? 'itch' : /github\.io$/.test(hn) ? 'site' : /claude/.test(hn) ? 'claude' : (hn || 'file'); } catch (e) { /* no location */ }
+let SRC = 'other'; try { const hn = location.hostname || ''; SRC = APP ? APP : /itch/.test(hn) ? 'itch' : /github\.io$/.test(hn) ? 'site' : /claude/.test(hn) ? 'claude' : (hn || 'file'); } catch (e) { /* no location */ }
 function report() {
-  if (!FB || !M || typeof fetch !== 'function') return;
+  if (!FB || !M || !statsOn() || typeof fetch !== 'function') return;
   try {
     if (!M.pid) M.pid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
     if (!M.startedAt) { M.startedAt = new Date().toISOString(); M.preRuns = M.runs || 0; }
@@ -3377,7 +3384,7 @@ function report() {
 }
 /* What other players chose: one shared tally, added to at the end of each run and read back for the end screen. */
 function shareChoices() {
-  if (!FB || typeof fetch !== 'function' || !S.picks || !S.picks.length) return;
+  if (!FB || !statsOn() || typeof fetch !== 'function' || !S.picks || !S.picks.length) return;
   const picks = S.picks.slice(), run = S, base = 'https://firestore.googleapis.com/v1/projects/' + FB.projectId + '/databases/(default)/documents', q = '?key=' + FB.apiKey;
   const body = { writes: [{ transform: { document: 'projects/' + FB.projectId + '/databases/(default)/documents/stats/choices',
     fieldTransforms: picks.map(([id, i]) => ({ fieldPath: id + '__' + i, increment: { integerValue: '1' } })) } }] };
@@ -3754,17 +3761,24 @@ function screenHtml() {
     (sl ? '<p class="note">' + esc(SLOT_NAME[STORE.active] + ': ' + slotLine(sl)) + '</p>' : '') +
     '<div class="menu"><button class="go" type="button" data-act="play">' + (sl ? 'Continue' : 'Begin') + '</button><button class="choice" type="button" data-act="saves">Saved games</button><button class="choice" type="button" data-act="help">How it works</button>' + sndButton() + sizeButton() + '</div>' +
     '<p class="ver">Version 0.37. The game saves itself in this browser after every choice.</p>' +
-    (typeof gtag === 'function' || FB ? '<p class="ver">This page counts plays, and keeps a note of your archer\'s name and how far he got, so the author can see how the game plays. It does not know who you are.</p>' : '') +
+    (FB ? '<p class="ver">' + (statsOn() ? 'This game keeps an anonymous note of your archer\'s name and how far he got, so the author can see how the game plays. It does not know who you are. ' : 'You have turned off the anonymous record of how the game plays. ') + '<a href="#" data-act="privacy">Privacy</a></p>' : '') +
     '<p class="ver">© 2026 Neil Fletcher.' + (COFFEE ? ' The game is free. If you like it, you can <a href="' + COFFEE + '" target="_blank" rel="noopener">buy me a coffee</a>.' : '') + '</p>';
   if (view === 'menu') return '<p class="eyebrow"><span>' + esc(SLOT_NAME[STORE.active]) + '</span></p><h2>Menu</h2><div class="menu">' +
     '<button class="go" type="button" data-act="resume">Back to the game</button>' +
     '<button class="choice" type="button" data-act="saves">Saved games<div class="tags"><span>save, load, copy or delete a game</span></div></button>' +
     '<button class="choice" type="button" data-act="help">How it works</button>' + sndButton() + sizeButton() +
+    (FB ? '<button class="choice" type="button" data-act="privacy">Privacy<div class="tags"><span>what the game records, and switches to turn it off</span></div></button>' : '') +
     (COFFEE ? '<a class="choice" href="' + COFFEE + '" target="_blank" rel="noopener" style="display:block;text-decoration:none;color:inherit">Buy me a coffee<div class="tags"><span>the game is free; this goes to the author, through PayPal</span></div></a>' : '') +
     (M ? '<button class="choice" type="button" data-act="codex">What you have seen<div class="tags"><span>people, places and endings found so far</span></div></button>' : '') +
     (inRun ? '<button class="choice" type="button" data-act="giveup">' + (sureKey === 'giveup' ? 'Sure? Press again to give up this waking.' : 'Give up this waking') + '<div class="tags"><span>wake on the quay now, keeping the lessons earned so far</span></div></button>' : '') +
     '<button class="choice" type="button" data-act="wipe">' + (sureKey === 'wipe' ? 'Sure? Press again. This erases the game in play.' : 'Start this game again from nothing') + '<div class="tags"><span class="dead">' + (M && M.runs >= 1 ? 'erases this game: wakings, lessons and memories' : 'erases this game') + '</span></div></button>' +
     '<button class="choice" type="button" data-act="title">Title page</button></div>';
+  if (view === 'privacy') return '<p class="eyebrow"><span>Privacy</span></p><h2>What the game records</h2>' +
+    paras('Your game is saved in this browser. Nothing about you leaves it unless one of the switches below is on.') +
+    '<div class="menu"><button class="choice" type="button" data-act="togstats">Anonymous record: ' + (statsOn() ? 'on' : 'off') + '<div class="tags"><span>your archer\'s name, how far he got, how runs ended and which choices were made, under a random number. It lets the author see how the game plays and shows "What other archers did".</span></div></button>' +
+    '<button class="choice" type="button" data-act="togga">Google Analytics: ' + (gaOn() ? 'on' : 'off') + '<div class="tags"><span>off unless you turn it on. Counts visits and game events with Google\'s cookies.</span></div></button></div>' +
+    '<p class="ver">The full privacy notice is <a href="https://neilfletcher.github.io/until-crispins-day-play/privacy.html" target="_blank" rel="noopener">here</a>. Questions to apps@trooperlooper.co.uk.</p>' +
+    '<button class="go" type="button" data-act="back">Back</button>';
   if (view === 'codex') return codexHtml();
   if (view === 'help') return '<p class="eyebrow"><span>How it works</span></p><h2>What you have found out</h2>' + howHtml() +
     '<button class="go" type="button" data-act="back">Back</button>';
@@ -3872,7 +3886,7 @@ function sndToggle() {
 let textSize = 0;
 try { textSize = Math.max(0, Math.min(2, Number(localStorage.getItem('until-crispins-day-size')) || 0)); } catch (e) { /* no storage */ }
 const sizeButton = () => '<button class="choice" type="button" data-act="size">Text size: ' + ['normal', 'large', 'larger'][textSize] + '</button>';
-const COFFEE = /*COFFEE*/'https://www.paypal.com/donate/?business=paypal%40trooperlooper.co.uk&amp;currency_code=GBP&amp;amount=3&amp;item_name=Until+Crispin%27s+Day'/*END*/;
+const COFFEE = APP ? '' : /*COFFEE*/'https://www.paypal.com/donate/?business=paypal%40trooperlooper.co.uk&amp;currency_code=GBP&amp;amount=3&amp;item_name=Until+Crispin%27s+Day'/*END*/;
 const sndButton = () => '<button class="choice" type="button" data-act="sound" aria-pressed="' + (SND.on ? 'true' : 'false') + '">Sound: ' + (SND.on ? 'on' : 'off') + '<div class="tags"><span>' + (SND.on ? 'rain, wind and a bell; turn it off here' : 'rain, wind and a bell, made by the page itself') + '</span></div></button>';
 function render() {
   document.body.dataset.view = view; document.body.dataset.size = textSize; sndRender();
@@ -3903,12 +3917,15 @@ document.addEventListener('click', e => {
   if (act !== 'reset') sure = false;
   const twice = key => { if (sureKey === key) { sureKey = ''; return true; } sureKey = key; return false; };
   const keep = sureKey; sureKey = '';
-  const nav = { saves: 1, help: 1, codex: 1, menu: 1, title: 1, back: 1, resume: 1, play: 1, 'slot-play': 1, 'slot-copy': 1, 'slot-del': 1, export: 1, copycode: 1, import: 1, giveup: 1, wipe: 1, sound: 1, size: 1 };
+  const nav = { saves: 1, help: 1, codex: 1, menu: 1, title: 1, back: 1, resume: 1, play: 1, 'slot-play': 1, 'slot-copy': 1, 'slot-del': 1, export: 1, copycode: 1, import: 1, giveup: 1, wipe: 1, sound: 1, size: 1, privacy: 1, togstats: 1, togga: 1 };
   if (nav[act]) {
     const i = Number(b.dataset.i);
     if (act !== 'import') importMsg = '';
     importText = ($('importTa') || {}).value || '';
-    if (act === 'sound') sndToggle();
+    if (act === 'privacy') { if (e.preventDefault) e.preventDefault(); if (view === 'title' || view === 'menu' || view === 'game') backTo = view; view = 'privacy'; }
+    else if (act === 'togstats') { try { localStorage.setItem('ucd-stats', statsOn() ? 'no' : 'yes'); } catch (err) { /* no storage */ } }
+    else if (act === 'togga') { const on = !gaOn(); try { localStorage.setItem('ucd-ga', on ? 'yes' : 'no'); } catch (err) { /* no storage */ } if (on && window.__gaStart) window.__gaStart(); }
+    else if (act === 'sound') sndToggle();
     else if (act === 'size') { textSize = (textSize + 1) % 3; try { localStorage.setItem('until-crispins-day-size', String(textSize)); } catch (e) { /* no storage */ } }
     else if (act === 'play') { if (!M || !S || !STORE.slots[STORE.active]) openSlot(STORE.active); view = 'game'; }
     else if (act === 'resume') view = M && S ? 'game' : 'title';
