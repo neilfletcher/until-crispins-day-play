@@ -1,0 +1,37 @@
+{
+ "id": "/until-crispins-day-play/play/?app=msstore",
+ "name": "Until Crispin's Day",
+ "short_name": "Crispin's Day",
+ "start_url": "./?app=msstore",
+ "scope": "./",
+ "description": "A choice-led story game of the Agincourt campaign. One archer, from Southampton quay to St Crispin's Day, and every death sends him back to the start with his memories.",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#181613",
+ "theme_color": "#181613",
+ "lang": "en-GB",
+ "dir": "ltr",
+ "categories": [
+  "games",
+  "books",
+  "entertainment"
+ ],
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
