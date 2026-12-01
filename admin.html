@@ -93,6 +93,10 @@ function render() {
     '<p class="note">Players who got at least this far.</p></div>';
   const wants = Object.keys(WANT).map(w => [WANT[w], cnt(p => p.want === w)]);
   h += '<div><h2>Why they enlisted</h2>' + bars(wants, n) + '</div></div>';
+  const SRC_NAME = {site: 'Website', itch: 'itch.io', msstore: 'Microsoft Store app', claude: 'Claude preview', file: 'Local file', other: 'Other'};
+  const srcs = {}; P.forEach(p => { const k = p.src || 'before 0.36'; srcs[k] = (srcs[k] || 0) + 1; });
+  h += '<h2>Where they play</h2>' + bars(Object.entries(srcs).sort((a, b) => (a[0] === 'before 0.36') - (b[0] === 'before 0.36') || b[1] - a[1]).map(([k, v]) => [SRC_NAME[k] || k, v]), n) +
+    '<p class="note">Which copy each game is played in: the website, itch.io, or the Microsoft Store app (from 1 Dec 2026). Games started before 0.36 weren\'t recorded.</p>';
 
   const ends = {}; P.forEach(p => Object.keys(p.ends || {}).forEach(k => { ends[k] = (ends[k] || 0) + p.ends[k]; }));
   h += '<h2>How runs end</h2><div class="scroll"><table><tr><th></th>' + ACTS.map(a => '<th class="n">' + ACT_NAME[a] + '</th>').join('') + '<th class="n">All</th></tr>' +
@@ -109,8 +113,8 @@ function render() {
   h += '<h2>Players</h2><div class="scroll"><table id="players"><tr>' + cols.map(([k, l, num]) => '<th data-sort="' + k + '"' + (num ? ' class="n"' : '') + '>' + l + (sortKey === k ? (sortDir > 0 ? ' ▲' : ' ▼') : '') + '</th>').join('') + '</tr>' +
     rows.map(p => { const le = (p.lastEnd || '').match(/^(.*)_(\w+)$/);
       return '<tr><td' + (p.trueAt ? ' class="won"' : '') + '>' + esc(p.name || 'unnamed') + '</td><td>' + esc(WANT[p.want] || '') + '</td><td>' + (p.pre > 0 || (p.pre === undefined && p.runs > 3 && new Date(p.updated) - new Date(p.started) < 36e5) ? 'before ' : '') + day(p.started) + '</td><td>' + day(p.updated) + '</td><td class="n">' + (p.runs || 0) + '</td><td>' + ACT_NAME[ACTS[p.far || 0]] +
-        '</td><td class="n">' + (p.scenes || 0) + '</td><td class="n">' + (p.wonAt || '') + '</td><td class="n">' + (p.trueAt || '') + '</td><td>' + (le ? esc((END[le[1]] || le[1]) + ', ' + (ACT_NAME[le[2]] || le[2])) : '') + '</td><td>' + esc(p.src || '') + '</td><td>' + esc(p.version || '') + '</td></tr>'; }).join('') + '</table></div>' +
-    '<p class="note">Players are anonymous. The name is the one they gave their archer. One row is one game in one browser. "Before" marks a game that was already under way when recording began, so its start is not known. Before version 0.36 a game was recorded only at the start of each part and the end of each run, so an older row showing 2 scenes at Southampton may have played further. "Where" (site, itch) is recorded from 0.36.</p>';
+        '</td><td class="n">' + (p.scenes || 0) + '</td><td class="n">' + (p.wonAt || '') + '</td><td class="n">' + (p.trueAt || '') + '</td><td>' + (le ? esc((END[le[1]] || le[1]) + ', ' + (ACT_NAME[le[2]] || le[2])) : '') + '</td><td>' + esc(SRC_NAME[p.src] || p.src || '') + '</td><td>' + esc(p.version || '') + '</td></tr>'; }).join('') + '</table></div>' +
+    '<p class="note">Players are anonymous. The name is the one they gave their archer. One row is one game in one browser. "Before" marks a game that was already under way when recording began, so its start is not known. Before version 0.36 a game was recorded only at the start of each part and the end of each run, so an older row showing 2 scenes at Southampton may have played further. "Where" (website, itch.io, Microsoft Store app) is recorded from 0.36; the Store app from 1 Dec 2026.</p>';
 
   const seen = {}; P.forEach(p => Object.keys(p.seen || {}).forEach(k => { seen[k] = (seen[k] || 0) + p.seen[k]; }));
   const ids = Object.keys(CAT).length ? Object.keys(CAT) : Object.keys(seen);
